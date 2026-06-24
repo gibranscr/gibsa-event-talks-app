@@ -170,7 +170,13 @@
                 <div class="active-filters-list" id="active-filters-list">
                     <!-- Dynamic tag pills go here -->
                 </div>
-                <div class="export-actions">
+                <div class="export-actions" style="display: flex; gap: 0.5rem;">
+                    <button id="export-csv-btn" class="btn btn-secondary btn-sm" title="Export filtered results as CSV">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+                        </svg>
+                        <span>Export CSV</span>
+                    </button>
                     <button id="export-json-btn" class="btn btn-secondary btn-sm" title="Export filtered results as JSON">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>

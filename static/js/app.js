@@ -22,6 +22,7 @@ const elements = {
     bookmarkFilterBtn: document.getElementById('bookmark-filter-btn'),
     bookmarkCount: document.getElementById('bookmark-count'),
     exportJsonBtn: document.getElementById('export-json-btn'),
+    exportCsvBtn: document.getElementById('export-csv-btn'),
     activeFiltersList: document.getElementById('active-filters-list'),
     emptyState: document.getElementById('empty-state'),
     resetFiltersBtn: document.getElementById('reset-filters-btn'),
@@ -62,6 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.clearSearchBtn.addEventListener('click', clearSearch);
     elements.resetFiltersBtn.addEventListener('click', resetAllFilters);
     elements.exportJsonBtn.addEventListener('click', exportFilteredData);
+    elements.exportCsvBtn.addEventListener('click', exportFilteredCSV);
     
     // Set up click listeners for stats cards to act as filters
     document.querySelectorAll('.stat-card').forEach(card => {
@@ -246,7 +248,7 @@ function renderReleases() {
                                 <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
                                 <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
                             </svg>
-                            <span>Copy Details</span>
+                            <span>Copy to Clipboard</span>
                         </span>
                         <a href="${officialLink}" target="_blank" rel="noopener noreferrer" class="card-action-link" title="Open official Google Cloud Release Notes page">
                             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -580,6 +582,89 @@ function exportFilteredData() {
     URL.revokeObjectURL(url);
     
     showToast("Exported filtered releases as JSON!");
+}
+
+function exportFilteredCSV() {
+    // Generate filtered data equivalent to current display view
+    const exportData = [];
+    
+    allReleases.forEach(entry => {
+        const filteredUpdates = entry.updates.filter((update, index) => {
+            const updateUniqueId = getUniqueUpdateId(entry.id, index);
+            
+            if (showBookmarkedOnly && !bookmarkedIds.includes(updateUniqueId)) return false;
+            if (currentFilter !== 'All') {
+                if (currentFilter === 'Breaking') {
+                    if (update.type !== 'Breaking' && update.type !== 'Issue') return false;
+                } else if (update.type !== currentFilter) {
+                    return false;
+                }
+            }
+            if (searchQuery) {
+                const searchLower = searchQuery.toLowerCase();
+                const contentText = stripHtml(update.html).toLowerCase();
+                if (!contentText.includes(searchLower) && !update.type.toLowerCase().includes(searchLower)) return false;
+            }
+            return true;
+        });
+        
+        filteredUpdates.forEach(update => {
+            const hashParts = entry.id.split('#');
+            const dateHash = hashParts.length > 1 ? hashParts[1] : '';
+            const officialLink = `https://cloud.google.com/bigquery/docs/release-notes#${dateHash}`;
+            
+            exportData.push({
+                date: entry.date,
+                category: update.original_type || update.type,
+                type: update.type,
+                content: stripHtml(update.html).trim(),
+                link: officialLink
+            });
+        });
+    });
+    
+    if (exportData.length === 0) {
+        showToast("No release notes found to export.");
+        return;
+    }
+    
+    // Build CSV Content
+    const headers = ["Date", "Category", "Type", "Content", "Source Link"];
+    
+    const escapeCSV = (val) => {
+        if (val === null || val === undefined) return '';
+        let str = String(val);
+        str = str.replace(/"/g, '""');
+        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+            return `"${str}"`;
+        }
+        return str;
+    };
+    
+    const csvRows = [];
+    csvRows.push(headers.map(escapeCSV).join(','));
+    
+    exportData.forEach(row => {
+        const rowValues = [row.date, row.category, row.type, row.content, row.link];
+        csvRows.push(rowValues.map(escapeCSV).join(','));
+    });
+    
+    const csvString = csvRows.join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.href = url;
+    
+    const dateStr = new Date().toISOString().split('T')[0];
+    downloadAnchor.download = `bigquery_releases_filtered_${dateStr}.csv`;
+    
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    document.body.removeChild(downloadAnchor);
+    URL.revokeObjectURL(url);
+    
+    showToast("Exported filtered releases as CSV!");
 }
 
 function copyTextToClipboard(text) {
