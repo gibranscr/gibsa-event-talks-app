@@ -43,6 +43,9 @@ const elements = {
     valAnnouncement: document.getElementById('stat-val-announcement'),
     valChange: document.getElementById('stat-val-change'),
     valBreaking: document.getElementById('stat-val-breaking'),
+    resultsStatus: document.getElementById('results-status'),
+    filteredCount: document.getElementById('filtered-count'),
+    totalCount: document.getElementById('total-count'),
 };
 
 // ==========================================================================
@@ -145,6 +148,7 @@ function renderReleases() {
     elements.timeline.innerHTML = '';
     
     let totalRenderedUpdates = 0;
+    const totalAvailableUpdates = allReleases.reduce((sum, entry) => sum + entry.updates.length, 0);
     
     // Loop through each day/entry
     allReleases.forEach(entry => {
@@ -221,6 +225,9 @@ function renderReleases() {
                 const card = document.createElement('div');
                 card.className = `release-card category-${update.type.toLowerCase()}`;
                 
+                // Highlight search keywords safely
+                const highlightedHTML = highlightHTML(update.html, searchQuery);
+                
                 // Construct details snippet for copying
                 const rawTextContent = stripHtml(update.html);
                 const copySnippet = `BigQuery Release Note - ${entry.date} [${update.type}]:\n${rawTextContent}\n\nRead more: ${officialLink}`;
@@ -239,8 +246,10 @@ function renderReleases() {
                             </svg>
                         </button>
                     </div>
-                    <div class="release-card-body">
-                        ${update.html}
+                    <div class="release-card-body-wrapper collapsed-candidate">
+                        <div class="release-card-body">
+                            ${highlightedHTML}
+                        </div>
                     </div>
                     <div class="release-card-actions">
                         <span class="card-action-link copy-btn" data-clipboard-text="${encodeURIComponent(copySnippet)}" title="Copy text to clipboard">
@@ -279,6 +288,48 @@ function renderReleases() {
             
             dayGroup.appendChild(cardsContainer);
             elements.timeline.appendChild(dayGroup);
+        }
+    });
+    
+    // Update Results Count Status Header
+    if (elements.resultsStatus) {
+        elements.filteredCount.textContent = totalRenderedUpdates;
+        elements.totalCount.textContent = totalAvailableUpdates;
+        elements.resultsStatus.style.display = totalRenderedUpdates > 0 ? 'inline-flex' : 'none';
+    }
+    
+    // Apply collapsibility to long cards
+    elements.timeline.querySelectorAll('.collapsed-candidate').forEach(wrapper => {
+        const body = wrapper.querySelector('.release-card-body');
+        if (body.scrollHeight > 220) { // Height threshold in pixels
+            wrapper.classList.add('collapsed');
+            
+            const card = wrapper.closest('.release-card');
+            
+            const toggleBtn = document.createElement('button');
+            toggleBtn.className = 'card-expand-btn';
+            toggleBtn.innerHTML = `
+                <span>Show More</span>
+                <svg class="chevron-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            `;
+            
+            wrapper.after(toggleBtn);
+            
+            toggleBtn.addEventListener('click', () => {
+                const isCollapsed = wrapper.classList.contains('collapsed');
+                if (isCollapsed) {
+                    wrapper.classList.remove('collapsed');
+                    toggleBtn.querySelector('span').textContent = 'Show Less';
+                    toggleBtn.querySelector('.chevron-icon').style.transform = 'rotate(180deg)';
+                } else {
+                    wrapper.classList.add('collapsed');
+                    toggleBtn.querySelector('span').textContent = 'Show More';
+                    toggleBtn.querySelector('.chevron-icon').style.transform = 'rotate(0deg)';
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            });
         }
     });
     
@@ -701,4 +752,32 @@ function stripHtml(html) {
     });
     
     return tempDiv.textContent || tempDiv.innerText || "";
+}
+
+function highlightHTML(html, query) {
+    if (!query || !query.trim()) return html;
+    
+    const temp = document.createElement('div');
+    temp.innerHTML = html;
+    
+    // Escape special regex characters
+    const safeQuery = query.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+    const regex = new RegExp(`(${safeQuery})`, 'gi');
+    
+    const walk = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = node.nodeValue;
+            if (regex.test(text)) {
+                const span = document.createElement('span');
+                span.innerHTML = text.replace(regex, '<mark class="search-highlight">$1</mark>');
+                node.parentNode.replaceChild(span, node);
+            }
+        } else {
+            const children = Array.from(node.childNodes);
+            children.forEach(walk);
+        }
+    };
+    
+    walk(temp);
+    return temp.innerHTML;
 }
